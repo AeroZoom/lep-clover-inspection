@@ -1,0 +1,16 @@
+<!DOCTYPE html><html lang="ru"><head><meta charset="UTF-8"><title>Мониторинг ЛЭП</title>
+<style>body{font-family:Arial;margin:16px;background:#f4f6f9}.controls{display:flex;gap:10px;margin-bottom:14px}button{padding:10px 16px;font-weight:bold;border:none;border-radius:6px;cursor:pointer;color:#fff}#btnStart{background:#198754}#btnStart:disabled{background:#95a5a6}#btnStop{background:#f39c12}#btnKill{background:#dc3545}.status{padding:8px 12px;background:#fff;border:1px solid #ddd;border-radius:6px;font-weight:bold}.layout{display:grid;grid-template-columns:500px 1fr;gap:14px}.card{background:#fff;padding:12px;border-radius:8px}canvas{border:1px solid #ccc;background:#fafcff}table{width:100%;border-collapse:collapse}th,td{border:1px solid #ddd;padding:6px;text-align:center}.badge{padding:2px 6px;border-radius:4px;color:#fff}.black{background:#222}.brown{background:#7b3f00}.red{background:#d62828}</style></head>
+<body><h2>Мониторинг ЛЭП (Клевер 5)</h2><div class="controls"><button id="btnStart" onclick="cmd('/api/start')">Старт</button><button id="btnStop" onclick="cmd('/api/stop')">Стоп</button><button id="btnKill" onclick="cmd('/api/kill')">Kill switch</button><div class="status" id="st">Ожидание</div></div>
+<div class="layout"><div class="card"><h4>2D-карта</h4><canvas id="cv" width="480" height="440"></canvas></div><div class="card"><h4>Изоляторы (/insulators)</h4><table><thead><tr><th>Опора</th><th>Координаты</th><th>№</th><th>Цвет</th><th>Состояние</th></tr></thead><tbody id="tb"></tbody></table></div></div>
+<script>
+async function cmd(u){await fetch(u,{method:"POST"});upd();}
+function xy(x,y){return [80+x*34,370-y*34];}
+async function upd(){try{const d=await(await fetch("/api/state")).json();document.getElementById("btnStart").disabled=!!d.running;document.getElementById("st").textContent=d.status;
+const c=document.getElementById("cv"),ctx=c.getContext("2d");ctx.clearRect(0,0,480,440);ctx.fillStyle="#cfd8e3";for(const m of d.aruco){const[x,y]=xy(m.x,m.y);ctx.fillRect(x-3,y-3,6,6);}
+const[ox,oy]=xy(0,0);ctx.fillStyle="#000";ctx.fillText("(0,0)",ox-12,oy+12);ctx.strokeStyle="#555";for(const w of d.wires){const[x1,y1]=xy(w.from[0],w.from[1]),[x2,y2]=xy(w.to[0],w.to[1]);ctx.beginPath();ctx.moveTo(x1,y1);ctx.lineTo(x2,y2);ctx.stroke();}
+const byT={};for(const i of d.insulators){(byT[i.tower_id]=byT[i.tower_id]||[]).push(i);}
+for(const t of d.towers){const[tx,ty]=xy(t.x,t.y);ctx.fillStyle="#00509d";ctx.beginPath();ctx.arc(tx,ty,6,0,7);ctx.fill();ctx.fillStyle="#000";ctx.fillText("Опора #"+t.tower_id+" ("+t.x+","+t.y+")",tx+8,ty-4);
+(byT[t.tower_id]||[]).forEach((i,k)=>{const iy=ty+10+k*13;ctx.fillStyle=i.color=="red"?"#d62828":(i.color=="brown"?"#7b3f00":"#222");ctx.fillText("№"+i.insulator_number+": "+i.state,tx+12,iy);});}
+const tb=document.getElementById("tb");tb.innerHTML="";for(const i of d.insulators){tb.innerHTML+="<tr><td>"+i.tower_id+"</td><td>("+i.tower_x+", "+i.tower_y+")</td><td>"+i.insulator_number+"</td><td><span class='badge "+i.color+"'>"+i.color+"</span></td><td>"+i.state+"</td></tr>";}}catch(e){}}
+setInterval(upd,600);upd();
+</script></body></html>
